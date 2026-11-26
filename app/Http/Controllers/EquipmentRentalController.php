@@ -8,8 +8,8 @@ use App\Models\Diver;
 use App\Models\DiveSite;
 use App\Models\DiveEquipment;
 use App\Services\EquipmentRentalService;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class EquipmentRentalController extends Controller
 {
@@ -20,87 +20,91 @@ class EquipmentRentalController extends Controller
         $this->rentalService = $rentalService;
     }
 
+    /**
+     * Display all equipment rentals.
+     */
     public function index()
     {
         $rentals = EquipmentRental::with([
             'diver',
             'diveSite',
-            'rentalItems.equipment'
-        ])->latest()->paginate(10);
+        ])
+            ->latest()
+            ->paginate(10)
+            ->through(function ($rental) {
+                return [
+                    'id' => $rental->id,
+                    'diver_name' => $rental->diver->diver_name ?? 'N/A',
+                    'dive_site_name' => $rental->diveSite->site_name ?? 'N/A',
+                    'rental_start' => (string) $rental->rental_start,
+                    'rental_end' => (string) $rental->rental_end,
+                    'total_charge' => (float) $rental->total_charge,
+                ];
+            });
 
-        return view('rentals.index', compact('rentals'));
+        return Inertia::render('rentals/index', [
+            'rentals' => $rentals,
+        ]);
     }
 
+    /**
+     * Display the React create rental page.
+     */
     public function create()
     {
-        $divers = Diver::all();
-        $diveSites = DiveSite::all();
+        $divers = Diver::orderBy('diver_name')
+            ->get([
+                'id',
+                'diver_name',
+                'certification_level',
+            ]);
 
-        $equipment = DiveEquipment::where('status', 'available')->get();
+        $diveSites = DiveSite::orderBy('site_name')
+            ->get([
+                'id',
+                'site_name',
+                'required_max_depth',
+            ]);
 
-        return view('rentals.create', compact(
-            'divers',
-            'diveSites',
-            'equipment'
-        ));
+        $equipment = DiveEquipment::where('status', 'available')
+            ->orderBy('gear_item_name')
+            ->get([
+                'id',
+                'gear_item_name',
+                'gear_serial',
+                'daily_fee',
+            ]);
+
+        return Inertia::render('rentals/create', [
+            'divers' => $divers,
+            'diveSites' => $diveSites,
+            'equipment' => $equipment,
+        ]);
     }
 
+    /**
+     * Store a new equipment rental.
+     */
     public function store(StoreEquipmentRentalRequest $request)
     {
-        $this->rentalService->createRental($request->validated());
+        $this->rentalService->createRental(
+            $request->validated()
+        );
 
         return redirect()
             ->route('rentals.index')
             ->with('success', 'Rental created successfully!');
     }
 
-    public function show(EquipmentRental $rental)
-    {
-        $rental->load([
-            'diver',
-            'diveSite',
-            'rentalItems.equipment'
-        ]);
-
-        return view('rentals.show', compact('rental'));
-    }
-
-    public function edit(EquipmentRental $rental)
-    {
-        $divers = Diver::all();
-        $diveSites = DiveSite::all();
-        $equipment = DiveEquipment::all();
-
-        return view('rentals.edit', compact(
-            'rental',
-            'divers',
-            'diveSites',
-            'equipment'
-        ));
-    }
-
-    public function update(Request $request, EquipmentRental $rental)
-    {
-        $validated = $request->validate([
-            'diver_id' => 'required|exists:divers,id',
-            'dive_site_id' => 'required|exists:dive_sites,id',
-            'rental_start' => 'required|date',
-            'rental_end' => 'required|date|after_or_equal:rental_start',
-        ]);
-
-        $rental->update($validated);
-
-        return redirect()
-            ->route('rentals.index')
-            ->with('success', 'Rental updated successfully!');
-    }
-
+    /**
+     * Delete an equipment rental.
+     */
     public function destroy(EquipmentRental $rental)
     {
         DB::transaction(function () use ($rental) {
+
             $rental->load('rentalItems.equipment');
 
-            // Make the equipment available again.
             foreach ($rental->rentalItems as $rentalItem) {
                 if ($rentalItem->equipment) {
                     $rentalItem->equipment->update([
@@ -109,7 +113,6 @@ class EquipmentRentalController extends Controller
                 }
             }
 
-            // Rental items are removed through the database cascade.
             $rental->delete();
         });
 
