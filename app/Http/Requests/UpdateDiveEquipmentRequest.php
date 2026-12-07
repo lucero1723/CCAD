@@ -15,21 +15,36 @@ class UpdateDiveEquipmentRequest extends FormRequest
 
     public function rules(): array
     {
-        $equipmentId = $this->route('equipment');
+        $equipment = $this->route('equipment');
 
         return [
-            'gear_item_name' => 'required|string|max:255',
+            'gear_item_name' => [
+                'required',
+                'string',
+                'max:255',
+            ],
 
             'gear_serial' => [
                 'required',
                 'string',
                 'max:255',
-                Rule::unique((new DiveEquipment)->getTable(), 'gear_serial')
-                    ->ignore($equipmentId),
+                Rule::unique(
+                    (new DiveEquipment)->getTable(),
+                    'gear_serial'
+                )->ignore($equipment),
             ],
 
-            'daily_fee' => 'required|numeric|min:0',
-            'status' => 'required|string|max:50',
+            'daily_fee' => [
+                'required',
+                'numeric',
+                'min:0',
+            ],
+
+            'status' => [
+                'required',
+                'string',
+                Rule::in(['available', 'rented', 'maintenance']),
+            ],
         ];
     }
 }

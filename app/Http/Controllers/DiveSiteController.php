@@ -2,63 +2,113 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\DiveSite;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class DiveSiteController extends Controller
 {
-    /**
-     * Display a listing of the resource.
-     */
-    public function index()
+    public function index(): Response
     {
-        //
+        return Inertia::render('dive-sites/index', [
+            'diveSites' => DiveSite::latest()->paginate(10),
+        ]);
     }
 
-    /**
-     * Show the form for creating a new resource.
-     */
-    public function create()
+    public function create(): Response
     {
-        //
+        return Inertia::render('dive-sites/create');
     }
 
-    /**
-     * Store a newly created resource in storage.
-     */
-    public function store(Request $request)
+    public function store(Request $request): RedirectResponse
     {
-        //
+        $validated = $request->validate([
+            'site_name' => [
+                'required',
+                'string',
+                'max:255',
+                'unique:dive_sites,site_name',
+            ],
+            'minimum_certification_level' => [
+                'required',
+                'integer',
+                Rule::in([1, 2, 3]),
+            ],
+            'required_max_depth' => [
+                'required',
+                'numeric',
+                'min:1',
+                'max:999.99',
+            ],
+        ]);
+
+        DiveSite::create($validated);
+
+        return redirect()
+            ->route('dive-sites.index')
+            ->with('success', 'Dive site added successfully!');
     }
 
-    /**
-     * Display the specified resource.
-     */
-    public function show(string $id)
+    public function show(DiveSite $diveSite): Response
     {
-        //
+        return Inertia::render('dive-sites/edit', [
+            'diveSite' => $diveSite,
+        ]);
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
-    public function edit(string $id)
+    public function edit(DiveSite $diveSite): Response
     {
-        //
+        return Inertia::render('dive-sites/edit', [
+            'diveSite' => $diveSite,
+        ]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
-    public function update(Request $request, string $id)
-    {
-        //
+    public function update(
+        Request $request,
+        DiveSite $diveSite
+    ): RedirectResponse {
+        $validated = $request->validate([
+            'site_name' => [
+                'required',
+                'string',
+                'max:255',
+                Rule::unique('dive_sites', 'site_name')->ignore($diveSite->id),
+            ],
+            'minimum_certification_level' => [
+                'required',
+                'integer',
+                Rule::in([1, 2, 3]),
+            ],
+            'required_max_depth' => [
+                'required',
+                'numeric',
+                'min:1',
+                'max:999.99',
+            ],
+        ]);
+
+        $diveSite->update($validated);
+
+        return redirect()
+            ->route('dive-sites.index')
+            ->with('success', 'Dive site updated successfully!');
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
-    public function destroy(string $id)
+    public function destroy(DiveSite $diveSite): RedirectResponse
     {
-        //
+        if ($diveSite->rentals()->exists()) {
+            return back()->withErrors([
+                'diveSite' => 'This dive site has rental records and cannot be deleted.',
+            ]);
+        }
+
+        $diveSite->delete();
+
+        return redirect()
+            ->route('dive-sites.index')
+            ->with('success', 'Dive site deleted successfully!');
     }
 }

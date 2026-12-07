@@ -1,4 +1,3 @@
-
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
 
@@ -18,13 +17,7 @@ interface Equipment {
     id: number;
     gear_item_name: string;
     gear_serial: string;
-    daily_fee: number | string;
-}
-
-interface Props {
-    divers: Diver[];
-    diveSites: DiveSite[];
-    equipment: Equipment[];
+    daily_fee: string | number;
 }
 
 interface RentalForm {
@@ -33,8 +26,14 @@ interface RentalForm {
     rental_start: string;
     rental_end: string;
     items: {
-        dive_equipment_id: number;
+        dive_equipment_id: string;
     }[];
+}
+
+interface Props {
+    divers: Diver[];
+    diveSites: DiveSite[];
+    equipment: Equipment[];
 }
 
 export default function CreateRental({
@@ -42,283 +41,309 @@ export default function CreateRental({
     diveSites,
     equipment,
 }: Props) {
+    const { data, setData, post, processing, errors } =
+        useForm<RentalForm>({
+            diver_id: '',
+            dive_site_id: '',
+            rental_start: '',
+            rental_end: '',
+            items: [],
+        });
 
-    const { data, setData, post, processing, errors } = useForm<RentalForm>({
-        diver_id: '',
-        dive_site_id: '',
-        rental_start: '',
-        rental_end: '',
-        items: [],
-    });
+    const selectedEquipment = equipment.filter((item) =>
+        data.items.some(
+            (selected) =>
+                Number(selected.dive_equipment_id) === item.id,
+        ),
+    );
 
-    const toggleEquipment = (id: number, checked: boolean) => {
+    const rentalDays =
+        data.rental_start && data.rental_end
+            ? Math.max(
+                  0,
+                  Math.floor(
+                      (Date.parse(data.rental_end + 'T00:00:00') -
+                          Date.parse(data.rental_start + 'T00:00:00')) /
+                          86400000,
+                  ) + 1,
+              )
+            : 0;
 
-        if (checked) {
-            setData('items', [
-                ...data.items,
-                { dive_equipment_id: id },
-            ]);
-        } else {
+    const totalDailyFee = selectedEquipment.reduce(
+        (total, item) => total + Number(item.daily_fee),
+        0,
+    );
+
+    const totalCharge = totalDailyFee * rentalDays;
+
+    const toggleEquipment = (equipmentId: number) => {
+        const alreadySelected = data.items.some(
+            (item) =>
+                Number(item.dive_equipment_id) === equipmentId,
+        );
+
+        if (alreadySelected) {
             setData(
                 'items',
                 data.items.filter(
-                    (item) => item.dive_equipment_id !== id
-                )
+                    (item) =>
+                        Number(item.dive_equipment_id) !== equipmentId,
+                ),
             );
+        } else {
+            setData('items', [
+                ...data.items,
+                { dive_equipment_id: String(equipmentId) },
+            ]);
         }
     };
 
     const submit = (event: FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-
-        post('/rentals', {
-            preserveScroll: true,
-        });
+        post('/rentals');
     };
-
-    const validationErrors = Object.entries(errors);
 
     return (
         <>
             <Head title="Create Equipment Rental" />
 
-            <div className="min-h-screen bg-slate-100 px-4 py-10">
+            <div className="min-h-screen bg-gray-100 p-6">
+                <div className="mx-auto max-w-4xl rounded-xl bg-white p-8 shadow">
+                    <h1 className="mb-2 text-2xl font-bold text-blue-950">
+                        Create Equipment Rental
+                    </h1>
 
-                <div className="mx-auto max-w-3xl">
+                    <p className="mb-6 text-gray-500">
+                        Select a diver, dive site, rental dates, and
+                        available equipment.
+                    </p>
 
-                    <div className="rounded-xl bg-white p-6 shadow-md sm:p-8">
+                    <form onSubmit={submit} className="space-y-6">
+                        <div>
+                            <label className="mb-2 block font-semibold">
+                                Select Diver
+                            </label>
 
-                        {/* Header */}
-                        <div className="mb-6">
+                            <select
+                                value={data.diver_id}
+                                onChange={(e) =>
+                                    setData('diver_id', e.target.value)
+                                }
+                                className="w-full rounded-lg border p-3"
+                                required
+                            >
+                                <option value="">Choose a diver</option>
+                                {divers.map((diver) => (
+                                    <option
+                                        key={diver.id}
+                                        value={diver.id}
+                                    >
+                                        {diver.diver_name} - {diver.certification_level}
+                                    </option>
+                                ))}
+                            </select>
 
-                            <h1 className="text-2xl font-bold text-blue-800">
-                                Create Equipment Rental
-                            </h1>
-
-                            <p className="mt-2 text-gray-500">
-                                Enter the rental details and select the equipment.
-                            </p>
-
+                            {errors.diver_id && (
+                                <p className="mt-1 text-sm text-red-600">
+                                    {errors.diver_id}
+                                </p>
+                            )}
                         </div>
 
-                        {/* Validation Errors */}
-                        {validationErrors.length > 0 && (
-                            <div className="mb-5 rounded-lg bg-red-100 p-4 text-red-700">
+                        <div>
+                            <label className="mb-2 block font-semibold">
+                                Select Dive Site
+                            </label>
 
-                                <ul className="list-disc space-y-1 pl-5">
-                                    {validationErrors.map(([field, message]) => (
-                                        <li key={field}>
-                                            {String(message)}
-                                        </li>
-                                    ))}
-                                </ul>
+                            <select
+                                value={data.dive_site_id}
+                                onChange={(e) =>
+                                    setData('dive_site_id', e.target.value)
+                                }
+                                className="w-full rounded-lg border p-3"
+                                required
+                            >
+                                <option value="">Choose a dive site</option>
+                                {diveSites.map((site) => (
+                                    <option
+                                        key={site.id}
+                                        value={site.id}
+                                    >
+                                        {site.site_name} - Max depth: {site.required_max_depth} m
+                                    </option>
+                                ))}
+                            </select>
 
-                            </div>
-                        )}
+                            {errors.dive_site_id && (
+                                <p className="mt-1 text-sm text-red-600">
+                                    {errors.dive_site_id}
+                                </p>
+                            )}
+                        </div>
 
-                        <form onSubmit={submit}>
-
-                            {/* Select Diver */}
-                            <div className="mb-5">
-
+                        <div className="grid gap-5 md:grid-cols-2">
+                            <div>
                                 <label className="mb-2 block font-semibold">
-                                    Select Diver
+                                    Rental Start Date
                                 </label>
 
-                                <select
-                                    value={data.diver_id}
-                                    onChange={(event) =>
-                                        setData('diver_id', event.target.value)
+                                <input
+                                    type="date"
+                                    value={data.rental_start}
+                                    onChange={(e) =>
+                                        setData('rental_start', e.target.value)
                                     }
+                                    className="w-full rounded-lg border p-3"
                                     required
-                                    className="w-full rounded-lg border p-3 outline-none focus:border-blue-600"
-                                >
+                                />
 
-                                    <option value="">Choose Diver</option>
-
-                                    {divers.map((diver) => (
-                                        <option
-                                            key={diver.id}
-                                            value={diver.id}
-                                        >
-                                            {diver.diver_name}
-                                            {' '}({diver.certification_level})
-                                        </option>
-                                    ))}
-
-                                </select>
-
-                            </div>
-
-                            {/* Select Dive Site */}
-                            <div className="mb-5">
-
-                                <label className="mb-2 block font-semibold">
-                                    Select Dive Site
-                                </label>
-
-                                <select
-                                    value={data.dive_site_id}
-                                    onChange={(event) =>
-                                        setData('dive_site_id', event.target.value)
-                                    }
-                                    required
-                                    className="w-full rounded-lg border p-3 outline-none focus:border-blue-600"
-                                >
-
-                                    <option value="">Choose Dive Site</option>
-
-                                    {diveSites.map((site) => (
-                                        <option
-                                            key={site.id}
-                                            value={site.id}
-                                        >
-                                            {site.site_name}
-                                            {' '}({site.required_max_depth} meters)
-                                        </option>
-                                    ))}
-
-                                </select>
-
-                            </div>
-
-                            {/* Rental Dates */}
-                            <div className="mb-5 grid grid-cols-1 gap-5 md:grid-cols-2">
-
-                                <div>
-
-                                    <label className="mb-2 block font-semibold">
-                                        Rental Start
-                                    </label>
-
-                                    <input
-                                        type="date"
-                                        value={data.rental_start}
-                                        onChange={(event) =>
-                                            setData('rental_start', event.target.value)
-                                        }
-                                        required
-                                        className="w-full rounded-lg border p-3 outline-none focus:border-blue-600"
-                                    />
-
-                                </div>
-
-                                <div>
-
-                                    <label className="mb-2 block font-semibold">
-                                        Rental End
-                                    </label>
-
-                                    <input
-                                        type="date"
-                                        value={data.rental_end}
-                                        onChange={(event) =>
-                                            setData('rental_end', event.target.value)
-                                        }
-                                        required
-                                        className="w-full rounded-lg border p-3 outline-none focus:border-blue-600"
-                                    />
-
-                                </div>
-
-                            </div>
-
-                            {/* Available Equipment */}
-                            <div className="mb-6">
-
-                                <h2 className="mb-3 text-lg font-bold text-blue-800">
-                                    Available Equipment
-                                </h2>
-
-                                {equipment.length > 0 ? (
-
-                                    equipment.map((item) => {
-
-                                        const selected = data.items.some(
-                                            (selectedItem) =>
-                                                selectedItem.dive_equipment_id === item.id
-                                        );
-
-                                        return (
-
-                                            <label
-                                                key={item.id}
-                                                className="mb-3 flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-4 transition hover:bg-blue-50"
-                                            >
-
-                                                <div className="flex items-center gap-3">
-
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={selected}
-                                                        onChange={(event) =>
-                                                            toggleEquipment(
-                                                                item.id,
-                                                                event.target.checked
-                                                            )
-                                                        }
-                                                        className="h-4 w-4 accent-blue-600"
-                                                    />
-
-                                                    <div>
-
-                                                        <p className="font-semibold">
-                                                            {item.gear_item_name}
-                                                        </p>
-
-                                                        <p className="text-sm text-gray-500">
-                                                            Serial: {item.gear_serial}
-                                                        </p>
-
-                                                    </div>
-
-                                                </div>
-
-                                                <span className="whitespace-nowrap font-semibold text-blue-700">
-                                                    ₱{Number(item.daily_fee).toFixed(2)}/day
-                                                </span>
-
-                                            </label>
-
-                                        );
-                                    })
-
-                                ) : (
-
-                                    <p className="rounded-lg bg-gray-100 p-4 text-gray-500">
-                                        No available equipment at the moment.
+                                {errors.rental_start && (
+                                    <p className="mt-1 text-sm text-red-600">
+                                        {errors.rental_start}
                                     </p>
-
                                 )}
-
                             </div>
 
-                            {/* Buttons */}
-                            <div className="flex flex-wrap gap-3">
+                            <div>
+                                <label className="mb-2 block font-semibold">
+                                    Rental End Date
+                                </label>
 
-                                <button
-                                    type="submit"
-                                    disabled={processing}
-                                    className="rounded-lg bg-blue-700 px-6 py-3 font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50"
-                                >
-                                    {processing ? 'Saving...' : 'Save Rental'}
-                                </button>
+                                <input
+                                    type="date"
+                                    min={data.rental_start || undefined}
+                                    value={data.rental_end}
+                                    onChange={(e) =>
+                                        setData('rental_end', e.target.value)
+                                    }
+                                    className="w-full rounded-lg border p-3"
+                                    required
+                                />
 
-                                <Link
-                                    href="/rentals"
-                                    className="rounded-lg bg-gray-200 px-6 py-3 hover:bg-gray-300"
-                                >
-                                    Cancel
-                                </Link>
+                                {errors.rental_end && (
+                                    <p className="mt-1 text-sm text-red-600">
+                                        {errors.rental_end}
+                                    </p>
+                                )}
+                            </div>
+                        </div>
 
+                        <div>
+                            <h2 className="mb-3 text-lg font-bold text-blue-950">
+                                Available Equipment
+                            </h2>
+
+                            {equipment.length === 0 ? (
+                                <p className="rounded-lg bg-yellow-50 p-4 text-yellow-800">
+                                    No equipment is currently available.
+                                </p>
+                            ) : (
+                                <div className="space-y-3">
+                                    {equipment.map((item) => (
+                                        <label
+                                            key={item.id}
+                                            className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border p-4 hover:bg-gray-50"
+                                        >
+                                            <div className="flex items-center gap-3">
+                                                <input
+                                                    type="checkbox"
+                                                    checked={data.items.some(
+                                                        (selected) =>
+                                                            Number(selected.dive_equipment_id) === item.id,
+                                                    )}
+                                                    onChange={() =>
+                                                        toggleEquipment(item.id)
+                                                    }
+                                                    className="h-5 w-5"
+                                                />
+
+                                                <div>
+                                                    <p className="font-semibold">
+                                                        {item.gear_item_name}
+                                                    </p>
+                                                    <p className="text-sm text-gray-500">
+                                                        Serial: {item.gear_serial}
+                                                    </p>
+                                                </div>
+                                            </div>
+
+                                            <p className="font-semibold text-blue-800">
+                                                ₱{Number(item.daily_fee).toFixed(2)}/day
+                                            </p>
+                                        </label>
+                                    ))}
+                                </div>
+                            )}
+
+                            {errors.items && (
+                                <p className="mt-2 text-sm text-red-600">
+                                    {errors.items}
+                                </p>
+                            )}
+
+                            {errors['items.0.dive_equipment_id'] && (
+                                <p className="mt-2 text-sm text-red-600">
+                                    {errors['items.0.dive_equipment_id']}
+                                </p>
+                            )}
+                        </div>
+
+                        <div className="rounded-lg bg-blue-50 p-5">
+                            <h2 className="mb-3 text-lg font-bold text-blue-950">
+                                Rental Summary
+                            </h2>
+
+                            <div className="flex justify-between py-1">
+                                <span>Selected Equipment</span>
+                                <span>{selectedEquipment.length}</span>
                             </div>
 
-                        </form>
+                            <div className="flex justify-between py-1">
+                                <span>Rental Days</span>
+                                <span>{rentalDays}</span>
+                            </div>
 
-                    </div>
+                            <div className="flex justify-between py-1">
+                                <span>Daily Total</span>
+                                <span>₱{totalDailyFee.toFixed(2)}</span>
+                            </div>
 
+                            <div className="mt-3 flex justify-between border-t pt-3 text-lg font-bold text-blue-950">
+                                <span>Total Charge</span>
+                                <span>₱{totalCharge.toFixed(2)}</span>
+                            </div>
+
+                            <p className="mt-2 text-xs text-gray-500">
+                                The final amount is calculated and verified by the server.
+                            </p>
+                        </div>
+
+                        <div className="flex flex-wrap gap-3 pt-2">
+                            <button
+                                type="submit"
+                                disabled={
+                                    processing ||
+                                    data.items.length === 0 ||
+                                    !data.diver_id ||
+                                    !data.dive_site_id ||
+                                    !data.rental_start ||
+                                    !data.rental_end ||
+                                    rentalDays <= 0
+                                }
+                                className="rounded-lg bg-blue-700 px-6 py-3 font-semibold text-white hover:bg-blue-800 disabled:opacity-50"
+                            >
+                                {processing ? 'Saving Rental...' : 'Create Rental'}
+                            </button>
+
+                            <Link
+                                href="/rentals"
+                                className="rounded-lg bg-gray-200 px-6 py-3 hover:bg-gray-300"
+                            >
+                                Cancel
+                            </Link>
+                        </div>
+                    </form>
                 </div>
-
             </div>
         </>
     );

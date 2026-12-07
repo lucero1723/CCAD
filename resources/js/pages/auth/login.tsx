@@ -1,6 +1,7 @@
+
 import { Head, useForm } from '@inertiajs/react';
 import { LoaderCircle } from 'lucide-react';
-import { FormEventHandler } from 'react';
+import { type FormEventHandler } from 'react';
 
 import InputError from '@/components/input-error';
 import TextLink from '@/components/text-link';
@@ -22,27 +23,40 @@ interface LoginProps {
 }
 
 export default function Login({ status, canResetPassword }: LoginProps) {
-    const { data, setData, post, processing, errors, reset } = useForm<LoginForm>({
-        email: '',
-        password: '',
-        remember: false,
-    });
+    const { data, setData, post, processing, errors, reset } =
+        useForm<LoginForm>({
+            email: '',
+            password: '',
+            remember: false,
+        });
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
+
         post(route('login'), {
             onFinish: () => reset('password'),
         });
     };
 
     return (
-        <AuthLayout title="Log in to your account" description="Enter your email and password below to log in">
+        <AuthLayout
+            title="Welcome Back!"
+            description="Sign in to access your management dashboard."
+        >
             <Head title="Log in" />
 
             <form className="flex flex-col gap-6" onSubmit={submit}>
-                <div className="grid gap-6">
+                <div className="grid gap-5">
+
+                    {/* Email Address */}
                     <div className="grid gap-2">
-                        <Label htmlFor="email">Email address</Label>
+                        <Label
+                            htmlFor="email"
+                            className="font-semibold text-slate-700"
+                        >
+                            Email Address
+                        </Label>
+
                         <Input
                             id="email"
                             type="email"
@@ -51,21 +65,37 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             tabIndex={1}
                             autoComplete="email"
                             value={data.email}
-                            onChange={(e) => setData('email', e.target.value)}
-                            placeholder="email@example.com"
+                            onChange={(e) =>
+                                setData('email', e.target.value)
+                            }
+                            placeholder="Enter your email"
+                            className="h-12 rounded-xl border-slate-200 bg-white focus-visible:ring-blue-600"
                         />
+
                         <InputError message={errors.email} />
                     </div>
 
+                    {/* Password */}
                     <div className="grid gap-2">
-                        <div className="flex items-center">
-                            <Label htmlFor="password">Password</Label>
+                        <div className="flex items-center justify-between">
+                            <Label
+                                htmlFor="password"
+                                className="font-semibold text-slate-700"
+                            >
+                                Password
+                            </Label>
+
                             {canResetPassword && (
-                                <TextLink href={route('password.request')} className="ml-auto text-sm" tabIndex={5}>
+                                <TextLink
+                                    href={route('password.request')}
+                                    className="text-sm font-medium text-blue-700 hover:text-blue-900"
+                                    tabIndex={5}
+                                >
                                     Forgot password?
                                 </TextLink>
                             )}
                         </div>
+
                         <Input
                             id="password"
                             type="password"
@@ -73,32 +103,71 @@ export default function Login({ status, canResetPassword }: LoginProps) {
                             tabIndex={2}
                             autoComplete="current-password"
                             value={data.password}
-                            onChange={(e) => setData('password', e.target.value)}
-                            placeholder="Password"
+                            onChange={(e) =>
+                                setData('password', e.target.value)
+                            }
+                            placeholder="Enter your password"
+                            className="h-12 rounded-xl border-slate-200 bg-white focus-visible:ring-blue-600"
                         />
+
                         <InputError message={errors.password} />
                     </div>
 
-                    <div className="flex items-center space-x-3">
-                        <Checkbox id="remember" name="remember" tabIndex={3} />
-                        <Label htmlFor="remember">Remember me</Label>
+                    {/* Remember Me */}
+                    <div className="flex items-center gap-3">
+                        <Checkbox
+                            id="remember"
+                            name="remember"
+                            tabIndex={3}
+                            checked={data.remember}
+                            onCheckedChange={(checked) =>
+                                setData('remember', checked === true)
+                            }
+                        />
+
+                        <Label
+                            htmlFor="remember"
+                            className="text-sm text-slate-600"
+                        >
+                            Remember me
+                        </Label>
                     </div>
 
-                    <Button type="submit" className="mt-4 w-full" tabIndex={4} disabled={processing}>
-                        {processing && <LoaderCircle className="h-4 w-4 animate-spin" />}
-                        Log in
+                    {/* Login Button */}
+                    <Button
+                        type="submit"
+                        tabIndex={4}
+                        disabled={processing}
+                        className="mt-2 h-12 w-full rounded-xl bg-blue-900 font-semibold text-white shadow-md transition-colors hover:bg-blue-800"
+                    >
+                        {processing && (
+                            <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+                        )}
+
+                        {processing ? 'Signing in...' : 'Sign In'}
                     </Button>
                 </div>
 
-                <div className="text-muted-foreground text-center text-sm">
+                {/* Register Link */}
+                <div className="text-center text-sm text-slate-500">
                     Don't have an account?{' '}
-                    <TextLink href={route('register')} tabIndex={5}>
-                        Sign up
+
+                    <TextLink
+                        href={route('register')}
+                        tabIndex={6}
+                        className="font-semibold text-blue-800 hover:text-blue-950"
+                    >
+                        Create Account
                     </TextLink>
                 </div>
             </form>
 
-            {status && <div className="mb-4 text-center text-sm font-medium text-green-600">{status}</div>}
+            {/* Status Message */}
+            {status && (
+                <div className="mt-4 text-center text-sm font-medium text-green-600">
+                    {status}
+                </div>
+            )}
         </AuthLayout>
     );
 }
