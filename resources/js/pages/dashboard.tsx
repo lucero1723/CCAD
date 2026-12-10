@@ -1,4 +1,3 @@
-
 import { Head, Link, router } from '@inertiajs/react';
 
 interface Stats {
@@ -14,18 +13,18 @@ interface RecentRental {
     id: number;
     diver?: {
         diver_name: string;
-    };
+    } | null;
     diveSite?: {
         site_name: string;
-    };
+    } | null;
     rental_start: string;
     rental_end: string;
     total_charge: string | number;
 }
 
 interface DashboardProps {
-    stats?: Stats;
-    recentRentals?: RecentRental[];
+    stats: Stats;
+    recentRentals: RecentRental[];
 }
 
 export default function Dashboard({

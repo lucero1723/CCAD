@@ -8,6 +8,11 @@ use App\Http\Controllers\EquipmentRentalController;
 use App\Http\Controllers\DiverController;
 use App\Http\Controllers\DiveSiteController;
 
+use App\Models\Diver;
+use App\Models\DiveEquipment;
+use App\Models\EquipmentRental;
+
+
 /*
 |--------------------------------------------------------------------------
 | Public Homepage
@@ -17,6 +22,7 @@ use App\Http\Controllers\DiveSiteController;
 Route::get('/', function () {
     return Inertia::render('home');
 })->name('home');
+
 
 /*
 |--------------------------------------------------------------------------
@@ -33,18 +39,45 @@ Route::middleware(['auth'])->group(function () {
     */
 
     Route::get('/dashboard', function () {
+
+        // Dashboard Statistics
+        $stats = [
+            'totalRentals' => EquipmentRental::count(),
+
+            'totalDivers' => Diver::count(),
+
+            'totalEquipment' => DiveEquipment::count(),
+
+            'availableEquipment' => DiveEquipment::where(
+                'status',
+                'available'
+            )->count(),
+
+            'rentedEquipment' => DiveEquipment::where(
+                'status',
+                'rented'
+            )->count(),
+
+            'totalRevenue' => EquipmentRental::sum('total_charge'),
+        ];
+
+        // Get the five most recently created rentals
+        $recentRentals = EquipmentRental::with([
+            'diver',
+            'diveSite',
+        ])
+            ->latest()
+            ->take(5)
+            ->get();
+
+        // Send data to React Dashboard
         return Inertia::render('dashboard', [
-            'stats' => [
-                'totalRentals' => 0,
-                'totalDivers' => 0,
-                'totalEquipment' => 0,
-                'availableEquipment' => 0,
-                'rentedEquipment' => 0,
-                'totalRevenue' => 0,
-            ],
-            'recentRentals' => [],
+            'stats' => $stats,
+            'recentRentals' => $recentRentals,
         ]);
+
     })->name('dashboard');
+
 
     /*
     |--------------------------------------------------------------------------
@@ -54,6 +87,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::resource('divers', DiverController::class);
 
+
     /*
     |--------------------------------------------------------------------------
     | Dive Site Management
@@ -62,6 +96,7 @@ Route::middleware(['auth'])->group(function () {
 
     Route::resource('dive-sites', DiveSiteController::class);
 
+
     /*
     |--------------------------------------------------------------------------
     | Equipment Management
@@ -69,6 +104,7 @@ Route::middleware(['auth'])->group(function () {
     */
 
     Route::resource('equipment', DiveEquipmentController::class);
+
 
     /*
     |--------------------------------------------------------------------------
@@ -88,7 +124,27 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('/rentals/{rental}', [EquipmentRentalController::class, 'destroy'])
         ->name('rentals.destroy');
 
+
+    /*
+    |--------------------------------------------------------------------------
+    | Settings Management
+    |--------------------------------------------------------------------------
+    */
+
+    Route::get('/settings/profile', function () {
+        return Inertia::render('settings/profile');
+    })->name('settings.profile');
+
+    Route::get('/settings/password', function () {
+        return Inertia::render('settings/password');
+    })->name('settings.password');
+
+    Route::get('/settings/appearance', function () {
+        return Inertia::render('settings/appearance');
+    })->name('settings.appearance');
+
 });
+
 
 /*
 |--------------------------------------------------------------------------
